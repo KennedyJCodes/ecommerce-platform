@@ -7,6 +7,7 @@
 package errors
 
 import (
+	stderrors "errors"
 	"fmt"
 	"net/http"
 )
@@ -39,17 +40,46 @@ func (e *AppError) Unwrap() error {
 	return e.Err
 }
 
-// WithError attaches a root cause error to the AppError instance.
-// Enables error chain tracking while maintaining the original AppError context.
+// WithError attaches the original cause to the AppError instance. Because
+// AppError.Unwrap returns this cause, errors.Is and errors.As can inspect the
+// complete chain without losing the original error.
 // Returns the modified AppError to enable method chaining.
-
-// NewConflictError creates 409 Conflict error for resource state conflicts
 func (e *AppError) WithError(err error) *AppError {
 	e.Err = err
 	return e
 }
 
 // Error constructors ---------------------------------------------------------
+
+// NewError creates an AppError for one of the shared messages in
+// error_messages.go. Messages that describe an internal failure default to
+// HTTP 500; known client errors receive their matching HTTP status.
+func NewError(message string) *AppError {
+	switch message {
+	case ErrUserAlreadyExists, ErrEmailAlreadyExists:
+		return NewConflictError(message)
+	case ErrUserNotFound, ErrCommentNotFound, ErrCSRFTokenNotFound:
+		return NewNotFoundError(message)
+	case ErrInvalidCredentials, ErrTokenValidation, ErrInvalidCSRFToken,
+		ErrCSRFTokenExpired, ErrUnauthorized:
+		return NewAuthError(message)
+	case ErrTooManyRequests, ErrRateLimitExceeded, ErrTooManyVerificationAttempts:
+		return NewTooManyRequestsError(message)
+	case ErrEmptyField, ErrInvalidFormat, ErrInvalidLength, ErrInvalidCharacters,
+		ErrInvalidUsername, ErrInvalidPassword, ErrInvalidEmail, ErrInvalidRequest:
+		return NewValidationError(message)
+	case ErrMethodNotAllowed:
+		return NewMethodNotAllowedError(message)
+	case ErrUnsupportedMediaType:
+		return NewUnsupportedMediaTypeError(message)
+	case ErrRequestBodyTooLarge:
+		return NewRequestEntityTooLargeError(message)
+	case ErrForbidden:
+		return NewForbiddenError(message)
+	default:
+		return NewInternalError(message)
+	}
+}
 
 // NewBadRequestError creates 400 Bad Request error for invalid client requests.
 func NewBadRequestError(message string) *AppError {
@@ -63,6 +93,14 @@ func NewBadRequestError(message string) *AppError {
 func NewConflictError(message string) *AppError {
 	return &AppError{
 		Code:    http.StatusConflict,
+		Message: message,
+	}
+}
+
+// NewMethodNotAllowedError creates 405 Method Not Allowed.
+func NewMethodNotAllowedError(message string) *AppError {
+	return &AppError{
+		Code:    http.StatusMethodNotAllowed,
 		Message: message,
 	}
 }
@@ -140,35 +178,28 @@ func NewValidationError(message string) *AppError {
 // IsNotFound checks if error is 404 Not Found type
 // Works with both AppError instances and wrapped errors
 func IsNotFound(err error) bool {
-	if appErr, ok := err.(*AppError); ok {
-		return appErr.Code == http.StatusNotFound
-	}
-	return false
+	return hasStatus(err, http.StatusNotFound)
 }
 
 // IsAuthError checks if error is 401 Unauthorized type
 // Useful for differentiating authentication failures
 func IsAuthError(err error) bool {
-	if appErr, ok := err.(*AppError); ok {
-		return appErr.Code == http.StatusUnauthorized
-	}
-	return false
+	return hasStatus(err, http.StatusUnauthorized)
 }
 
 // IsValidationError checks if error is 422 Unprocessable Entity type
 // Identifies validation failures from business logic
 func IsValidationError(err error) bool {
-	if appErr, ok := err.(*AppError); ok {
-		return appErr.Code == http.StatusUnprocessableEntity
-	}
-	return false
+	return hasStatus(err, http.StatusUnprocessableEntity)
 }
 
 // IsInternalError checks if error is 500 Internal Server Error type
 // Helps distinguish system errors from client errors
 func IsInternalError(err error) bool {
-	if appErr, ok := err.(*AppError); ok {
-		return appErr.Code == http.StatusInternalServerError
-	}
-	return false
+	return hasStatus(err, http.StatusInternalServerError)
+}
+
+func hasStatus(err error, status int) bool {
+	var appErr *AppError
+	return stderrors.As(err, &appErr) && appErr.Code == status
 }
