@@ -32,7 +32,7 @@ func NewReviewsGetHandler(reviewService input.ReviewGetService) *ReviewsGetHandl
 func (h *ReviewsGetHandler) Handle(w http.ResponseWriter, r *http.Request) {
 	comments, err := h.ReviewService.AllReviews(r.Context())
 	if err != nil {
-		httpUtil.HandleError(w, errors.NewInternalError("Error getting feedback"))
+		httpUtil.HandleError(w, errors.NewInternalError("Error getting feedback").WithError(err))
 		return
 	}
 

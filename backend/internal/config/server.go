@@ -1,7 +1,7 @@
 package config
 
 import (
-	"log"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"time"
@@ -58,7 +58,7 @@ func (a *AppConfig) GetStaticDir() string {
 				return altPath
 			}
 		}
-		log.Printf("Warning: Static directory '%s' not found", staticDir)
+		slog.Warn("static directory not found", slog.String("path", staticDir))
 	}
 
 	return staticDir

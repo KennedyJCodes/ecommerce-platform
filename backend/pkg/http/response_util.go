@@ -4,7 +4,8 @@ package http
 
 import (
 	"encoding/json"
-	"log"
+	stderrors "errors"
+	"log/slog"
 	"net/http"
 
 	"github.com/KennedyJCodes/ecommerce-platform/pkg/errors"
@@ -16,9 +17,9 @@ import (
 func SendJSONResponse(w http.ResponseWriter, statusCode int, data interface{}) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(statusCode)
-	
+
 	if err := json.NewEncoder(w).Encode(data); err != nil {
-		log.Printf("error encoding JSON response: %v", err)
+		slog.Error("error encoding JSON response", slog.Any("error", err))
 	}
 }
 
@@ -28,13 +29,15 @@ func SendJSONResponse(w http.ResponseWriter, statusCode int, data interface{}) {
 // for unexpected error types. Internal error details are logged server-side and
 // never exposed to the client.
 func HandleError(w http.ResponseWriter, err error) {
-	if appErr, ok := err.(*errors.AppError); ok {
-		if appErr.Code == http.StatusInternalServerError {
-			log.Printf("[INTERNAL ERROR] %s", appErr.Error())
+	var appErr *errors.AppError
+	if stderrors.As(err, &appErr) {
+		if appErr.Code == http.StatusInternalServerError || appErr.Err != nil {
+			slog.Error("request failed", slog.Any("error", err), slog.Int("status", appErr.Code))
 		}
 		http.Error(w, appErr.Message, appErr.Code)
-	} else {	
-		log.Printf("[UNEXPECTED ERROR] %v", err)
-		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
 	}
+
+	slog.Error("unexpected request error", slog.Any("error", err))
+	http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 }

@@ -3,7 +3,7 @@
 package app
 
 import (
-	"log"
+	"log/slog"
 	"net/http"
 
 	"github.com/unrolled/secure"
@@ -40,7 +40,7 @@ func WrapWithSecurityMiddleware(router http.Handler, isDevelopment bool) http.Ha
 		// Process standard security headers from the 'secure' package.
 		err := secureMiddleware.Process(w, r)
 		if err != nil {
-			log.Println("Error processing security headers:", err)
+			slog.Error("error processing security headers", slog.Any("error", err))
 			return
 		}
 

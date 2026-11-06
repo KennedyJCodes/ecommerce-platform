@@ -3,7 +3,6 @@ package app
 
 import (
 	"fmt"
-	"log"
 	"log/slog"
 
 	bootstrap_database "github.com/KennedyJCodes/ecommerce-platform/internal/bootstrap/database"
@@ -111,12 +110,12 @@ func (a *Application) GetSSLKeyFile() string {
 func (a *Application) Close() {
 	if a.db != nil {
 		if err := a.db.Close(); err != nil {
-			log.Printf("error closing database: %v", err)
+			slog.Error("error closing database", slog.Any("error", err))
 		}
 	}
 	if a.redisClient != nil {
 		if err := a.redisClient.Close(); err != nil {
-			log.Printf("error closing redis client: %v", err)
+			slog.Error("error closing Redis client", slog.Any("error", err))
 		}
 	}
 }

@@ -33,7 +33,7 @@ func NewProductsHandler(productsService input.ProductsGetService) *ProductsHandl
 func (h *ProductsHandler) Handle(w http.ResponseWriter, r *http.Request) {
 	products, err := h.productsService.GetProducts(r.Context())
 	if err != nil {
-		httpUtil.HandleError(w, errors.NewInternalError("Error getting products"))
+		httpUtil.HandleError(w, errors.NewInternalError("Error getting products").WithError(err))
 		return
 	}
 
@@ -70,10 +70,10 @@ func (h *ProductsHandler) HandleGetByID(w http.ResponseWriter, r *http.Request) 
 	product, err := h.productsService.GetProductByID(r.Context(), id)
 	if err != nil {
 		if errors.IsNotFound(err) {
-			httpUtil.HandleError(w, errors.NewNotFoundError("Product not found"))
+			httpUtil.HandleError(w, errors.NewNotFoundError("Product not found").WithError(err))
 			return
 		}
-		httpUtil.HandleError(w, errors.NewInternalError("Error getting product"))
+		httpUtil.HandleError(w, errors.NewInternalError("Error getting product").WithError(err))
 		return
 	}
 
@@ -96,10 +96,10 @@ func (h *ProductsHandler) HandleGetByBrand(w http.ResponseWriter, r *http.Reques
 	products, err := h.productsService.GetProductsByBrand(r.Context(), brand)
 	if err != nil {
 		if errors.IsNotFound(err) {
-			httpUtil.HandleError(w, errors.NewNotFoundError("Product not found"))
+			httpUtil.HandleError(w, errors.NewNotFoundError("Product not found").WithError(err))
 			return
 		}
-		httpUtil.HandleError(w, errors.NewInternalError("Error getting product"))
+		httpUtil.HandleError(w, errors.NewInternalError("Error getting product").WithError(err))
 		return
 	}
 

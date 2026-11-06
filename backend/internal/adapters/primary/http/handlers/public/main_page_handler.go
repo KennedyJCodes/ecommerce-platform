@@ -4,7 +4,7 @@ package public_handlers
 
 import (
 	"html/template"
-	"log"
+	"log/slog"
 	"net/http"
 	"path/filepath"
 )
@@ -47,11 +47,12 @@ func (h *MainPageHandler) Handle(w http.ResponseWriter, r *http.Request) {
 	// Parse and execute the template
 	tmpl, err := template.ParseFiles(indexPath)
 	if err != nil {
+		slog.Error("error loading index page", slog.Any("error", err))
 		http.Error(w, "Error loading page", http.StatusInternalServerError)
 		return
 	}
 
 	if err := tmpl.Execute(w, nil); err != nil {
-		log.Printf("error rendering index page: %v", err)
+		slog.Error("error rendering index page", slog.Any("error", err))
 	}
 }

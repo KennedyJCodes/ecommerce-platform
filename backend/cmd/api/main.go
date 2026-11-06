@@ -5,7 +5,7 @@ package main
 
 import (
 	"context"
-	"log"
+	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
@@ -33,47 +33,51 @@ import (
 // allowing up to 30 seconds to complete ongoing requests.
 
 func main() {
-	log.Println("Starting application...")
+	slog.Info("starting application")
 
 	// Create application instance.
 	application := app.NewConfigApplication()
-	log.Println("Application instance created")
+	slog.Debug("application instance created")
 
 	// Load configuration from environment variables or config files
-	log.Println("Loading configuration...")
+	slog.Info("loading configuration")
 	if err := application.LoadConfig(); err != nil {
-		log.Fatalf("Failed to load config: %v", err)
+		slog.Error("failed to load config", slog.Any("error", err))
+		os.Exit(1)
 	}
-	log.Println("Configuration loaded")
+	slog.Info("configuration loaded")
 
 	// Establish a connection to a MySQL database
-	log.Println("Connecting to database...")
+	slog.Info("connecting to database")
 	if err := application.SetupDatabase(); err != nil {
-		log.Fatalf("Failed to setup database: %v", err)
+		slog.Error("failed to setup database", slog.Any("error", err))
+		os.Exit(1)
 	}
-	log.Println("Database connected")
+	slog.Info("database connected")
 	defer application.Close()
 
 	// Establish a connection with Redis for caching and sessions
-	log.Println("Connecting to Redis...")
+	slog.Info("connecting to Redis")
 	if err := application.SetupRedis(); err != nil {
-		log.Fatalf("Failed to setup Redis: %v", err)
+		slog.Error("failed to setup Redis", slog.Any("error", err))
+		os.Exit(1)
 	}
-	log.Println("Redis connected")
+	slog.Info("Redis connected")
 
 	// Build router with all routes and handlers
-	log.Println("Building router...")
+	slog.Info("building router")
 	router, err := application.BuildRouter()
 	if err != nil {
-		log.Fatalf("Failed to build router: %v", err)
+		slog.Error("failed to build router", slog.Any("error", err))
+		os.Exit(1)
 	}
-	log.Println("Router built")
+	slog.Info("router built")
 
 	// Apply security middleware (CORS, rate limiting, etc.)
-	log.Println("Applying security middleware...")
+	slog.Info("applying security middleware")
 	isDevelopment := !application.IsProduction()
 	securedHandler := app.WrapWithSecurityMiddleware(router, isDevelopment)
-	log.Println("Security middleware applied")
+	slog.Info("security middleware applied")
 
 	port := application.GetPort()
 
@@ -94,24 +98,26 @@ func main() {
 	// Start server in separate goroutine
 	go func() {
 		if application.IsSSLEnabled() {
-			log.Printf("Server started on https://localhost:%s", port)
+			slog.Info("server started", slog.String("url", "https://localhost:"+port))
 			certFile := application.GetSSLCertFile()
 			keyFile := application.GetSSLKeyFile()
 			if err := server.ListenAndServeTLS(certFile, keyFile); err != nil && err != http.ErrServerClosed {
-				log.Fatalf("Server failed: %v", err)
+				slog.Error("server failed", slog.Any("error", err))
+				os.Exit(1)
 			}
 		} else {
-			log.Printf("Server started on http://localhost:%s", port)
+			slog.Info("server started", slog.String("url", "http://localhost:"+port))
 			if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-				log.Fatalf("Server failed: %v", err)
+				slog.Error("server failed", slog.Any("error", err))
+				os.Exit(1)
 			}
 		}
-		log.Println("Press Ctrl+C to stop")
+		slog.Debug("server is waiting for shutdown signal")
 	}()
 
 	// Wait for interrupt signal
 	<-quit
-	log.Println("Shutting down server gracefully...")
+	slog.Info("shutting down server gracefully")
 
 	// Create context with 30-second timeout for graceful shutdown
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -119,8 +125,8 @@ func main() {
 
 	// Attempt to shut down the server gracefully
 	if err := server.Shutdown(ctx); err != nil {
-		log.Printf("Server forced to shutdown: %v", err)
+		slog.Error("server forced to shutdown", slog.Any("error", err))
 	}
 
-	log.Println("Server stopped gracefully")
+	slog.Info("server stopped gracefully")
 }
