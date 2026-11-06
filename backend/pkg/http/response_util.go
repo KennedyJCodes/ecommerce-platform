@@ -32,12 +32,20 @@ func HandleError(w http.ResponseWriter, err error) {
 	var appErr *errors.AppError
 	if stderrors.As(err, &appErr) {
 		if appErr.Code == http.StatusInternalServerError || appErr.Err != nil {
-			slog.Error("request failed", slog.Any("error", err), slog.Int("status", appErr.Code))
+			slog.Error("request failed", errorLogAttrs(w, err, appErr.Code)...)
 		}
 		http.Error(w, appErr.Message, appErr.Code)
 		return
 	}
 
-	slog.Error("unexpected request error", slog.Any("error", err))
+	slog.Error("unexpected request error", errorLogAttrs(w, err, http.StatusInternalServerError)...)
 	http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+}
+
+func errorLogAttrs(w http.ResponseWriter, err error, status int) []any {
+	attrs := []any{slog.Any("error", err), slog.Int("status", status)}
+	if requestID := w.Header().Get("X-Request-ID"); requestID != "" {
+		attrs = append(attrs, slog.String("request_id", requestID))
+	}
+	return attrs
 }

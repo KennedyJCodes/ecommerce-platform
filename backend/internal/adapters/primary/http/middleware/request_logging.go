@@ -1,10 +1,24 @@
 package middleware
 
 import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"time"
 )
+
+const RequestIDHeader = "X-Request-ID"
+
+type requestIDContextKey struct{}
+
+// RequestIDFromContext returns the ID assigned to the current HTTP request.
+func RequestIDFromContext(ctx context.Context) string {
+	requestID, _ := ctx.Value(requestIDContextKey{}).(string)
+	return requestID
+}
 
 // TimingConfig contains the threshold used to identify slow requests.
 type TimingConfig struct {
@@ -25,6 +39,11 @@ func LoggingMiddleware(config *TimingConfig) Middleware {
 
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			requestID := newRequestID()
+			ctx := context.WithValue(r.Context(), requestIDContextKey{}, requestID)
+			r = r.WithContext(ctx)
+			w.Header().Set(RequestIDHeader, requestID)
+
 			start := time.Now()
 			rw := NewResponseWriter(w)
 
@@ -45,9 +64,18 @@ func LoggingMiddleware(config *TimingConfig) Middleware {
 				slog.Int("status", rw.statusCode),
 				slog.Duration("duration", duration),
 				slog.Bool("slow", slow),
+				slog.String("request_id", requestID),
 			)
 		})
 	}
+}
+
+func newRequestID() string {
+	var id [16]byte
+	if _, err := rand.Read(id[:]); err != nil {
+		return strconv.FormatInt(time.Now().UnixNano(), 16)
+	}
+	return hex.EncodeToString(id[:])
 }
 
 // ResponseWriter captures the response status code for request logging.
