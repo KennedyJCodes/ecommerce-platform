@@ -52,8 +52,10 @@ func LoggingMiddleware(config *TimingConfig) Middleware {
 			duration := time.Since(start)
 			slow := duration > config.WarningThreshold
 			level := slog.LevelInfo
-			if rw.statusCode >= 400 {
+			if rw.statusCode >= http.StatusInternalServerError {
 				level = slog.LevelError
+			} else if rw.statusCode >= http.StatusBadRequest {
+				level = slog.LevelWarn
 			} else if slow {
 				level = slog.LevelWarn
 			}

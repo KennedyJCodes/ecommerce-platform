@@ -32,7 +32,11 @@ func HandleError(w http.ResponseWriter, err error) {
 	var appErr *errors.AppError
 	if stderrors.As(err, &appErr) {
 		if appErr.Code == http.StatusInternalServerError || appErr.Err != nil {
-			slog.Error("request failed", errorLogAttrs(w, err, appErr.Code)...)
+			if appErr.Code >= http.StatusInternalServerError {
+				slog.Error("request failed", errorLogAttrs(w, err, appErr.Code)...)
+			} else {
+				slog.Warn("request failed", errorLogAttrs(w, err, appErr.Code)...)
+			}
 		}
 		http.Error(w, appErr.Message, appErr.Code)
 		return
