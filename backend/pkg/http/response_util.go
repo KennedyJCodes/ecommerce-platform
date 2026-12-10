@@ -31,12 +31,10 @@ func SendJSONResponse(w http.ResponseWriter, statusCode int, data interface{}) {
 func HandleError(w http.ResponseWriter, err error) {
 	var appErr *errors.AppError
 	if stderrors.As(err, &appErr) {
-		if appErr.Code == http.StatusInternalServerError || appErr.Err != nil {
-			if appErr.Code >= http.StatusInternalServerError {
-				slog.Error("request failed", errorLogAttrs(w, err, appErr.Code)...)
-			} else {
-				slog.Warn("request failed", errorLogAttrs(w, err, appErr.Code)...)
-			}
+		if appErr.Code >= http.StatusInternalServerError {
+			slog.Error("request failed", errorLogAttrs(w, err, appErr.Code)...)
+		} else {
+			slog.Warn("request failed", errorLogAttrs(w, err, appErr.Code)...)
 		}
 		http.Error(w, appErr.Message, appErr.Code)
 		return
@@ -48,6 +46,18 @@ func HandleError(w http.ResponseWriter, err error) {
 
 func errorLogAttrs(w http.ResponseWriter, err error, status int) []any {
 	attrs := []any{slog.Any("error", err), slog.Int("status", status)}
+	var appErr *errors.AppError
+	if stderrors.As(err, &appErr) {
+		reason := appErr.Message
+		if appErr.InternalMessage != "" {
+			reason = appErr.InternalMessage
+			attrs = append(attrs, slog.String("internal_message", appErr.InternalMessage))
+		}
+		attrs = append(attrs, slog.String("reason", reason))
+		if appErr.Err != nil {
+			attrs = append(attrs, slog.Any("cause", appErr.Err))
+		}
+	}
 	if requestID := w.Header().Get("X-Request-ID"); requestID != "" {
 		attrs = append(attrs, slog.String("request_id", requestID))
 	}

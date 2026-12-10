@@ -41,7 +41,7 @@ func DecodeJSONBody(w stdhttp.ResponseWriter, r *stdhttp.Request, dst any, maxBy
 
 	// A second successful decode means the client sent multiple JSON values.
 	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
-		return appErrors.NewBadRequestError(appErrors.ErrInvalidRequest)
+		return appErrors.NewBadRequestError(appErrors.ErrInvalidRequest).WithError(err)
 	}
 
 	return nil
@@ -59,5 +59,5 @@ func decodeJSONError(err error) error {
 		return appErrors.NewRequestEntityTooLargeError(appErrors.ErrRequestBodyTooLarge)
 	}
 
-	return appErrors.NewBadRequestError(appErrors.ErrInvalidRequest)
+	return appErrors.NewBadRequestError(appErrors.ErrInvalidRequest).WithError(err)
 }
