@@ -29,6 +29,20 @@ func SendJSONResponse(w http.ResponseWriter, statusCode int, data interface{}) {
 // for unexpected error types. Internal error details are logged server-side and
 // never exposed to the client.
 func HandleError(w http.ResponseWriter, err error) {
+	if recorder, ok := w.(interface{ RecordError(error) }); ok {
+		recorder.RecordError(err)
+	} else {
+		logRequestError(w, err)
+	}
+	var appErr *errors.AppError
+	if stderrors.As(err, &appErr) {
+		http.Error(w, appErr.Message, appErr.Code)
+		return
+	}
+	http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+}
+
+func logRequestError(w http.ResponseWriter, err error) {
 	var appErr *errors.AppError
 	if stderrors.As(err, &appErr) {
 		if appErr.Code >= http.StatusInternalServerError {
@@ -36,12 +50,10 @@ func HandleError(w http.ResponseWriter, err error) {
 		} else {
 			slog.Warn("request failed", errorLogAttrs(w, err, appErr.Code)...)
 		}
-		http.Error(w, appErr.Message, appErr.Code)
 		return
 	}
 
 	slog.Error("unexpected request error", errorLogAttrs(w, err, http.StatusInternalServerError)...)
-	http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 }
 
 func errorLogAttrs(w http.ResponseWriter, err error, status int) []any {

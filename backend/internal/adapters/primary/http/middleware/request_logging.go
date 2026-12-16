@@ -4,10 +4,13 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	stderrors "errors"
 	"log/slog"
 	"net/http"
 	"strconv"
 	"time"
+
+	appErrors "github.com/KennedyJCodes/ecommerce-platform/pkg/errors"
 )
 
 const RequestIDHeader = "X-Request-ID"
@@ -64,17 +67,46 @@ func LoggingMiddleware(config *TimingConfig) Middleware {
 				level = slog.LevelWarn
 			}
 
-			slog.LogAttrs(r.Context(), level, "HTTP request",
+			attrs := []slog.Attr{
 				slog.String("method", r.Method),
 				slog.String("path", r.URL.Path),
 				slog.Int("status", rw.statusCode),
 				slog.Duration("duration", duration),
 				slog.Bool("slow", slow),
 				slog.String("request_id", requestID),
-			)
+			}
+			if err := rw.requestError(); err != nil {
+				attrs = append(attrs, errorAttrs(err)...)
+			}
+			slog.LogAttrs(r.Context(), level, "HTTP request", attrs...)
 		})
 	}
 }
+
+func errorAttrs(err error) []slog.Attr {
+	attrs := []slog.Attr{slog.String("error", err.Error())}
+	var appErr *appErrors.AppError
+	if stderrors.As(err, &appErr) {
+		if appErr.InternalMessage != "" {
+			attrs = append(attrs, slog.String("internal_message", appErr.InternalMessage))
+		}
+		attrs = append(attrs, slog.Int("error_status", appErr.Code))
+	}
+	if cause := stderrors.Unwrap(err); cause != nil {
+		attrs = append(attrs, slog.String("cause", cause.Error()))
+	}
+	return attrs
+}
+
+// ErrorRecorder is implemented by the request logging writer to collect the
+// detailed error until the request's single log entry is emitted.
+func (rw *ResponseWriter) RecordError(err error) {
+	if err != nil {
+		rw.err = err
+	}
+}
+
+func (rw *ResponseWriter) requestError() error { return rw.err }
 
 func newRequestID() string {
 	var id [16]byte
@@ -88,6 +120,7 @@ func newRequestID() string {
 type ResponseWriter struct {
 	http.ResponseWriter
 	statusCode int
+	err        error
 }
 
 // NewResponseWriter wraps an http.ResponseWriter with status tracking.
