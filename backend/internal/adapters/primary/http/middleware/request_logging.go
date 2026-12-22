@@ -6,11 +6,13 @@ import (
 	"encoding/hex"
 	stderrors "errors"
 	"log/slog"
+	"net"
 	"net/http"
 	"strconv"
 	"time"
 
 	appErrors "github.com/KennedyJCodes/ecommerce-platform/pkg/errors"
+	"github.com/gorilla/mux"
 )
 
 const RequestIDHeader = "X-Request-ID"
@@ -70,10 +72,19 @@ func LoggingMiddleware(config *TimingConfig) Middleware {
 			attrs := []slog.Attr{
 				slog.String("method", r.Method),
 				slog.String("path", r.URL.Path),
+				slog.String("remote_ip", remoteIP(r.RemoteAddr)),
+				slog.String("user_agent", r.UserAgent()),
 				slog.Int("status", rw.statusCode),
+				slog.Int64("bytes", rw.bytes),
 				slog.Duration("duration", duration),
 				slog.Bool("slow", slow),
 				slog.String("request_id", requestID),
+			}
+			if route := currentRoute(r); route != "" {
+				attrs = append(attrs, slog.String("route", route))
+			}
+			if rw.userID != nil {
+				attrs = append(attrs, slog.Any("user_id", rw.userID))
 			}
 			if err := rw.requestError(); err != nil {
 				attrs = append(attrs, errorAttrs(err)...)
@@ -82,6 +93,34 @@ func LoggingMiddleware(config *TimingConfig) Middleware {
 		})
 	}
 }
+
+func remoteIP(remoteAddr string) string {
+	ip, _, err := net.SplitHostPort(remoteAddr)
+	if err != nil {
+		return remoteAddr
+	}
+	return ip
+}
+
+func currentRoute(r *http.Request) string {
+	if route := mux.CurrentRoute(r); route != nil {
+		pattern, err := route.GetPathTemplate()
+		if err == nil {
+			return pattern
+		}
+	}
+	return ""
+}
+
+// SetLoggedUserID records the authenticated identity for the request summary.
+// It is a no-op when request logging is not wrapping the response writer.
+func SetLoggedUserID(w http.ResponseWriter, userID any) {
+	if writer, ok := w.(interface{ SetLogUserID(any) }); ok {
+		writer.SetLogUserID(userID)
+	}
+}
+
+func (rw *ResponseWriter) SetLogUserID(userID any) { rw.userID = userID }
 
 func errorAttrs(err error) []slog.Attr {
 	attrs := []slog.Attr{slog.String("error", err.Error())}
@@ -108,6 +147,12 @@ func (rw *ResponseWriter) RecordError(err error) {
 
 func (rw *ResponseWriter) requestError() error { return rw.err }
 
+func (rw *ResponseWriter) Write(p []byte) (int, error) {
+	n, err := rw.ResponseWriter.Write(p)
+	rw.bytes += int64(n)
+	return n, err
+}
+
 func newRequestID() string {
 	var id [16]byte
 	if _, err := rand.Read(id[:]); err != nil {
@@ -121,6 +166,8 @@ type ResponseWriter struct {
 	http.ResponseWriter
 	statusCode int
 	err        error
+	bytes      int64
+	userID     any
 }
 
 // NewResponseWriter wraps an http.ResponseWriter with status tracking.

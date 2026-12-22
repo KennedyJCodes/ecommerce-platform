@@ -4,6 +4,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	models_security "github.com/KennedyJCodes/ecommerce-platform/internal/core/domain/models/security"
@@ -67,4 +68,25 @@ func (a *AppConfig) GetStaticDir() string {
 // IsProduction returns true if the ENV environment variable equals "production".
 func (a *AppConfig) IsProduction() bool {
 	return a.config.GetString("ENV") == "production"
+}
+
+// Environment returns a short, stable environment label for logs.
+func (a *AppConfig) Environment() string {
+	switch strings.ToLower(strings.TrimSpace(a.config.GetString("ENV"))) {
+	case "production", "prod":
+		return "prod"
+	case "test", "testing":
+		return "test"
+	default:
+		return "dev"
+	}
+}
+
+// EnvironmentMode returns the configured environment name for diagnostics.
+func (a *AppConfig) EnvironmentMode() string {
+	mode := strings.TrimSpace(a.config.GetString("ENV"))
+	if mode == "" {
+		return "development"
+	}
+	return mode
 }

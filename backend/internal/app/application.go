@@ -84,6 +84,16 @@ func (a *Application) GetPort() string {
 	return a.config.GetPort()
 }
 
+// Environment returns the normalized environment label used in startup logs.
+func (a *Application) Environment() string {
+	return a.config.Environment()
+}
+
+// EnvironmentMode returns the configured environment name for diagnostics.
+func (a *Application) EnvironmentMode() string {
+	return a.config.EnvironmentMode()
+}
+
 // IsProduction returns true if the application is running in production mode.
 func (a *Application) IsProduction() bool {
 	return a.config.IsProduction()

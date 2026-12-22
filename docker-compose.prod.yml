@@ -15,6 +15,10 @@ services:
 
   backend:
     restart: always
+    build:
+      args:
+        APP_VERSION: ${APP_VERSION:-dev}
+        GIT_COMMIT: ${GIT_COMMIT:-unknown}
     mem_limit: 512m
     cpus: "1.0"
     environment:

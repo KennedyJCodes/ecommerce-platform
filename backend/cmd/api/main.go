@@ -16,6 +16,12 @@ import (
 	_ "github.com/go-sql-driver/mysql"
 )
 
+// Set at build time with -ldflags. Defaults keep local builds identifiable.
+var (
+	version = "dev"
+	commit  = "unknown"
+)
+
 // main initializes and runs the web application.
 
 // Performs the following operations in order:
@@ -33,7 +39,10 @@ import (
 // allowing up to 30 seconds to complete ongoing requests.
 
 func main() {
-	slog.Info("starting application")
+	slog.Info("starting application",
+		slog.String("version", version),
+		slog.String("commit", commit),
+	)
 
 	// Create application instance.
 	application := app.NewConfigApplication()
@@ -45,7 +54,11 @@ func main() {
 		slog.Error("failed to load config", slog.Any("error", err))
 		os.Exit(1)
 	}
-	slog.Info("configuration loaded")
+	slog.Info("configuration loaded",
+		slog.String("env", application.Environment()),
+		slog.String("mode", application.EnvironmentMode()),
+		slog.String("port", application.GetPort()),
+	)
 
 	// Establish a connection to a MySQL database
 	slog.Info("connecting to database")

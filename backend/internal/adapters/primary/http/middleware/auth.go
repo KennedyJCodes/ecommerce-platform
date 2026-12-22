@@ -147,6 +147,7 @@ func AuthMiddleware(options *AuthOptions) Middleware {
 			ctx := r.Context()
 			contextWithUser := context.WithValue(ctx, userIDContextKey, claims.UserID)
 			contextWithClaims := context.WithValue(contextWithUser, claimsContextKey, claims)
+			SetLoggedUserID(w, claims.UserID)
 
 			next.ServeHTTP(w, r.WithContext(contextWithClaims))
 		})

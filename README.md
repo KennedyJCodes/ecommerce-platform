@@ -13,6 +13,7 @@ El proyecto está orientado a un ecommerce general; algunos datos de ejemplo y t
 - [Requisitos previos](#requisitos-previos)
 - [Puesta en marcha con Docker](#puesta-en-marcha-con-docker)
 - [Ficheros de Docker Compose](#ficheros-de-docker-compose)
+- [Versión y commit en los logs](#versión-y-commit-en-los-logs)
 - [Variables de entorno](#variables-de-entorno)
 - [Puertos y servicios](#puertos-y-servicios)
 - [Base de datos](#base-de-datos)
@@ -112,6 +113,20 @@ cd ecommerce-platform
 
 Para parar los contenedores: `Ctrl+C` o `docker compose down`. Los datos de MySQL persisten en el volumen Docker `mysql_data`. Si necesitas **reinicializar la base desde cero**, elimina el volumen: `docker compose down -v` (esto borra los datos de MySQL).
 
+Puedes iniciar el stack con un script que obtiene la versión (último tag disponible, o el hash si no hay tags) y el commit actual desde Git, los pasa como argumentos de build y luego ejecuta `docker compose up --build`.
+
+En WSL o Linux:
+
+```bash
+bash scripts/docker-up.sh
+```
+
+Para usar los ajustes de producción, agrega `--production` en WSL/Linux:
+
+```bash
+bash scripts/docker-up.sh --production
+```
+
 ### Ficheros de Docker Compose
 
 Además de `docker-compose.yml` en la raíz del repositorio hay dos ficheros opcionales que conviene conocer:
@@ -129,6 +144,14 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build -d
 Con `docker-compose.prod.yml`, MySQL y Redis suelen publicarse en el host en los puertos **3306** y **6379** (no en 3307/6380). Comprueba que no choquen con instancias locales.
 
 En el **compose base** y en **`docker-compose.prod.yml`**, el healthcheck del backend usa `wget`. La imagen final (`backend/Dockerfile`, etapa Alpine) **no** instala `wget` por defecto: el contenedor puede quedar *unhealthy* hasta que añadas la herramienta al `Dockerfile` o cambies el `test` del healthcheck (por ejemplo con un binario ya presente en la imagen).
+
+### Versión y commit en los logs
+
+Al arrancar, el backend registra `version`, `commit`, `env`, `mode` y `port`. El log de conexión a MySQL incluye host, puerto y nombre de la base; nunca registra la contraseña.
+
+El script `scripts/docker-up.sh` lee estos valores desde Git en la máquina que construye la imagen. Si usas `docker compose up --build` directamente, Compose usa los valores por defecto `APP_VERSION=dev` y `GIT_COMMIT=unknown`.
+
+En un despliegue automatizado, el pipeline de CI/CD debe pasar `APP_VERSION` y `GIT_COMMIT` como argumentos al construir la imagen. Por ejemplo, puede usar el tag de la release como `APP_VERSION` y el hash del checkout como `GIT_COMMIT`. El servidor de producción solo necesita ejecutar la imagen resultante; no necesita acceso al repositorio Git.
 
 ## Variables de entorno
 

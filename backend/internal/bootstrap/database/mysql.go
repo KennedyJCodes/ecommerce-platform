@@ -4,6 +4,7 @@ package bootstrap_database
 
 import (
 	"fmt"
+	"log/slog"
 
 	"github.com/KennedyJCodes/ecommerce-platform/internal/config"
 	"github.com/jmoiron/sqlx"
@@ -31,6 +32,11 @@ func SetupDatabaseMySQL(appConfig *config.AppConfig) (*sqlx.DB, error) {
 	host := cfg.GetString("DATABASE_HOST")
 	port := cfg.GetInt("DATABASE_PORT")
 	dbName := cfg.GetString("DATABASE_NAME")
+	slog.Info("connecting to MySQL",
+		slog.String("host", host),
+		slog.Int("port", port),
+		slog.String("database", dbName),
+	)
 
 	// Construct the MySQL Data Source Name (DSN).
 	// parseTime=true is critical for handling time-based domain models.

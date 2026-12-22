@@ -58,6 +58,9 @@ services:
     build:
       context: .
       dockerfile: backend/Dockerfile
+      args:
+        APP_VERSION: ${APP_VERSION:-dev}
+        GIT_COMMIT: ${GIT_COMMIT:-unknown}
     container_name: ecommerce-backend
     restart: unless-stopped
     mem_limit: 256m
