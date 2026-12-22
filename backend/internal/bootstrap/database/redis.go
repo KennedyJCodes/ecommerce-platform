@@ -5,7 +5,7 @@ package bootstrap_database
 import (
 	"context"
 	"fmt"
-	"log"
+	"log/slog"
 	"time"
 
 	"github.com/KennedyJCodes/ecommerce-platform/internal/config"
@@ -39,6 +39,6 @@ func SetupRedis(cfg config.RedisConfig) (*redis.Client, error) {
 		return nil, fmt.Errorf("error connecting to Redis on %s: %w", addr, err)
 	}
 
-	log.Printf("Successfully connected to Redis on %s - Response: %s", addr, pong)
+	slog.Info("connected to Redis", slog.String("address", addr), slog.String("response", pong))
 	return client, nil
 }

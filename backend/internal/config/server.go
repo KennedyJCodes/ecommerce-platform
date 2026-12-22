@@ -1,9 +1,10 @@
 package config
 
 import (
-	"log"
+	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	models_security "github.com/KennedyJCodes/ecommerce-platform/internal/core/domain/models/security"
@@ -17,6 +18,16 @@ func (a *AppConfig) GetPort() string {
 		return "8080"
 	}
 	return port
+}
+
+// GetLogLevel returns the configured logging level.
+// It falls back to "INFO" when LOG_LEVEL is not set.
+func (a *AppConfig) GetLogLevel() string {
+	logLevel := a.config.GetString("LOG_LEVEL")
+	if logLevel == "" {
+		return "INFO"
+	}
+	return logLevel
 }
 
 // GetRateLimitConfig returns a LimiterConfig populated from RATE_LIMITING_* configuration keys.
@@ -48,7 +59,7 @@ func (a *AppConfig) GetStaticDir() string {
 				return altPath
 			}
 		}
-		log.Printf("Warning: Static directory '%s' not found", staticDir)
+		slog.Warn("static directory not found", slog.String("path", staticDir))
 	}
 
 	return staticDir
@@ -57,4 +68,25 @@ func (a *AppConfig) GetStaticDir() string {
 // IsProduction returns true if the ENV environment variable equals "production".
 func (a *AppConfig) IsProduction() bool {
 	return a.config.GetString("ENV") == "production"
+}
+
+// Environment returns a short, stable environment label for logs.
+func (a *AppConfig) Environment() string {
+	switch strings.ToLower(strings.TrimSpace(a.config.GetString("ENV"))) {
+	case "production", "prod":
+		return "prod"
+	case "test", "testing":
+		return "test"
+	default:
+		return "dev"
+	}
+}
+
+// EnvironmentMode returns the configured environment name for diagnostics.
+func (a *AppConfig) EnvironmentMode() string {
+	mode := strings.TrimSpace(a.config.GetString("ENV"))
+	if mode == "" {
+		return "development"
+	}
+	return mode
 }

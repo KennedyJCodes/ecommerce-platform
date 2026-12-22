@@ -15,7 +15,7 @@ type Review struct {
 	ID int `db:"id"`
 	Date string `db:"date"`
 	UserID int `db:"user_id"`
-	UserName string `db:"user_name"`
+	UserName string `db:"username"`
 	Content string `db:"content"`
 	Rating int `db:"rating"`
 } 

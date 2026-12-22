@@ -3,10 +3,11 @@ package app
 
 import (
 	"fmt"
-	"log"
+	"log/slog"
 
 	bootstrap_database "github.com/KennedyJCodes/ecommerce-platform/internal/bootstrap/database"
 	"github.com/KennedyJCodes/ecommerce-platform/internal/config"
+	application_logger "github.com/KennedyJCodes/ecommerce-platform/internal/logger"
 	"github.com/jmoiron/sqlx"
 	"github.com/redis/go-redis/v9"
 )
@@ -40,6 +41,11 @@ func NewConfigApplication() *Application {
 // - assigns a valid instance to a.config.
 func (a *Application) LoadConfig() error {
 	a.config = config.NewAppConfig()
+	slog.SetDefault(application_logger.New(
+		a.config.GetLogLevel(),
+		a.config.GetString("ENV"),
+	))
+
 	return config.ValidateRequiredConfig(a.config.GetConfig())
 }
 
@@ -78,6 +84,16 @@ func (a *Application) GetPort() string {
 	return a.config.GetPort()
 }
 
+// Environment returns the normalized environment label used in startup logs.
+func (a *Application) Environment() string {
+	return a.config.Environment()
+}
+
+// EnvironmentMode returns the configured environment name for diagnostics.
+func (a *Application) EnvironmentMode() string {
+	return a.config.EnvironmentMode()
+}
+
 // IsProduction returns true if the application is running in production mode.
 func (a *Application) IsProduction() bool {
 	return a.config.IsProduction()
@@ -104,12 +120,12 @@ func (a *Application) GetSSLKeyFile() string {
 func (a *Application) Close() {
 	if a.db != nil {
 		if err := a.db.Close(); err != nil {
-			log.Printf("error closing database: %v", err)
+			slog.Error("error closing database", slog.Any("error", err))
 		}
 	}
 	if a.redisClient != nil {
 		if err := a.redisClient.Close(); err != nil {
-			log.Printf("error closing redis client: %v", err)
+			slog.Error("error closing Redis client", slog.Any("error", err))
 		}
 	}
 }

@@ -4,7 +4,8 @@ package http
 
 import (
 	"encoding/json"
-	"log"
+	stderrors "errors"
+	"log/slog"
 	"net/http"
 
 	"github.com/KennedyJCodes/ecommerce-platform/pkg/errors"
@@ -16,9 +17,9 @@ import (
 func SendJSONResponse(w http.ResponseWriter, statusCode int, data interface{}) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(statusCode)
-	
+
 	if err := json.NewEncoder(w).Encode(data); err != nil {
-		log.Printf("error encoding JSON response: %v", err)
+		slog.Error("error encoding JSON response", slog.Any("error", err))
 	}
 }
 
@@ -28,13 +29,49 @@ func SendJSONResponse(w http.ResponseWriter, statusCode int, data interface{}) {
 // for unexpected error types. Internal error details are logged server-side and
 // never exposed to the client.
 func HandleError(w http.ResponseWriter, err error) {
-	if appErr, ok := err.(*errors.AppError); ok {
-		if appErr.Code == http.StatusInternalServerError {
-			log.Printf("[INTERNAL ERROR] %s", appErr.Error())
-		}
-		http.Error(w, appErr.Message, appErr.Code)
+	if recorder, ok := w.(interface{ RecordError(error) }); ok {
+		recorder.RecordError(err)
 	} else {
-		log.Printf("[UNEXPECTED ERROR] %v", err)
-		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		logRequestError(w, err)
 	}
+	var appErr *errors.AppError
+	if stderrors.As(err, &appErr) {
+		http.Error(w, appErr.Message, appErr.Code)
+		return
+	}
+	http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+}
+
+func logRequestError(w http.ResponseWriter, err error) {
+	var appErr *errors.AppError
+	if stderrors.As(err, &appErr) {
+		if appErr.Code >= http.StatusInternalServerError {
+			slog.Error("request failed", errorLogAttrs(w, err, appErr.Code)...)
+		} else {
+			slog.Warn("request failed", errorLogAttrs(w, err, appErr.Code)...)
+		}
+		return
+	}
+
+	slog.Error("unexpected request error", errorLogAttrs(w, err, http.StatusInternalServerError)...)
+}
+
+func errorLogAttrs(w http.ResponseWriter, err error, status int) []any {
+	attrs := []any{slog.Any("error", err), slog.Int("status", status)}
+	var appErr *errors.AppError
+	if stderrors.As(err, &appErr) {
+		reason := appErr.Message
+		if appErr.InternalMessage != "" {
+			reason = appErr.InternalMessage
+			attrs = append(attrs, slog.String("internal_message", appErr.InternalMessage))
+		}
+		attrs = append(attrs, slog.String("reason", reason))
+		if appErr.Err != nil {
+			attrs = append(attrs, slog.Any("cause", appErr.Err))
+		}
+	}
+	if requestID := w.Header().Get("X-Request-ID"); requestID != "" {
+		attrs = append(attrs, slog.String("request_id", requestID))
+	}
+	return attrs
 }

@@ -78,7 +78,7 @@ func (h *ReviewsAddHandler) Handle(w http.ResponseWriter, r *http.Request) {
 	// Step 4: Call domain service to add the review
 	err := h.ReviewService.AddReview(r.Context(), userIdInt, review)
 	if err != nil {
-		httpUtil.HandleError(w, errors.NewInternalError(errors.ErrInternalServer))
+		httpUtil.HandleError(w, errors.NewInternalError(errors.ErrInternalServer).WithError(err))
 		return
 	}
 

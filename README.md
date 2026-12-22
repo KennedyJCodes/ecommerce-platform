@@ -13,6 +13,7 @@ El proyecto está orientado a un ecommerce general; algunos datos de ejemplo y t
 - [Requisitos previos](#requisitos-previos)
 - [Puesta en marcha con Docker](#puesta-en-marcha-con-docker)
 - [Ficheros de Docker Compose](#ficheros-de-docker-compose)
+- [Versión y commit en los logs](#versión-y-commit-en-los-logs)
 - [Variables de entorno](#variables-de-entorno)
 - [Puertos y servicios](#puertos-y-servicios)
 - [Base de datos](#base-de-datos)
@@ -112,6 +113,20 @@ cd ecommerce-platform
 
 Para parar los contenedores: `Ctrl+C` o `docker compose down`. Los datos de MySQL persisten en el volumen Docker `mysql_data`. Si necesitas **reinicializar la base desde cero**, elimina el volumen: `docker compose down -v` (esto borra los datos de MySQL).
 
+Puedes iniciar el stack con un script que obtiene la versión (último tag disponible, o el hash si no hay tags) y el commit actual desde Git, los pasa como argumentos de build y luego ejecuta `docker compose up --build`.
+
+En WSL o Linux:
+
+```bash
+bash scripts/docker-up.sh
+```
+
+Para usar los ajustes de producción, agrega `--production` en WSL/Linux:
+
+```bash
+bash scripts/docker-up.sh --production
+```
+
 ### Ficheros de Docker Compose
 
 Además de `docker-compose.yml` en la raíz del repositorio hay dos ficheros opcionales que conviene conocer:
@@ -130,11 +145,21 @@ Con `docker-compose.prod.yml`, MySQL y Redis suelen publicarse en el host en los
 
 En el **compose base** y en **`docker-compose.prod.yml`**, el healthcheck del backend usa `wget`. La imagen final (`backend/Dockerfile`, etapa Alpine) **no** instala `wget` por defecto: el contenedor puede quedar *unhealthy* hasta que añadas la herramienta al `Dockerfile` o cambies el `test` del healthcheck (por ejemplo con un binario ya presente en la imagen).
 
+### Versión y commit en los logs
+
+Al arrancar, el backend registra `version`, `commit`, `env`, `mode` y `port`. El log de conexión a MySQL incluye host, puerto y nombre de la base; nunca registra la contraseña.
+
+El script `scripts/docker-up.sh` lee estos valores desde Git en la máquina que construye la imagen. Si usas `docker compose up --build` directamente, Compose usa los valores por defecto `APP_VERSION=dev` y `GIT_COMMIT=unknown`.
+
+En un despliegue automatizado, el pipeline de CI/CD debe pasar `APP_VERSION` y `GIT_COMMIT` como argumentos al construir la imagen. Por ejemplo, puede usar el tag de la release como `APP_VERSION` y el hash del checkout como `GIT_COMMIT`. El servidor de producción solo necesita ejecutar la imagen resultante; no necesita acceso al repositorio Git.
+
 ## Variables de entorno
 
 La configuración se basa en **variables de entorno**, documentadas en [`.env.example`](.env.example). Docker Compose inyecta en el servicio `backend` las credenciales de MySQL y Redis, el secreto JWT y la configuración de Resend; el resto (rate limiting, etc.) puedes definirlo en tu `.env` siguiendo ese mismo ejemplo.
 
 En código, las claves que lee Viper coinciden con el nombre de las variables de entorno en mayúsculas (por ejemplo `DATABASE_HOST`, `REDIS_PORT`). `AutomaticEnv()` permite sobrescribir los valores definidos por defecto con variables del sistema operativo (incluidas las que inyecta Docker Compose en el contenedor).
+
+`LOG_LEVEL` controla el nivel mínimo de los logs y admite `DEBUG`, `INFO`, `WARN` y `ERROR`. Si no se puede cargar la variable, la configuración usa `INFO` como valor por defecto. Para desarrollo local puedes usar `DEBUG`; en producción se recomienda `INFO` o un nivel superior. La configuración considera `LOG_LEVEL` una clave obligatoria, pero su valor por defecto permite que la aplicación continúe cuando no está definida explícitamente.
 
 ## Puertos y servicios
 

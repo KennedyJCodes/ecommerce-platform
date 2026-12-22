@@ -60,7 +60,7 @@ func (h *RefreshHandler) Handle(w http.ResponseWriter, r *http.Request) {
 
 	claims, err := h.tokenService.ValidateToken(cookie.Value)
 	if err != nil {
-		httpUtil.HandleError(w, errors.NewAuthError("Invalid or expired refresh token"))
+		httpUtil.HandleError(w, errors.NewAuthError("Invalid or expired refresh token").WithError(err))
 		return
 	}
 
@@ -70,20 +70,24 @@ func (h *RefreshHandler) Handle(w http.ResponseWriter, r *http.Request) {
 	}
 
 	blacklisted, err := h.blacklistRepo.IsBlacklisted(r.Context(), claims.ID)
-	if err != nil || blacklisted {
+	if err != nil {
+		httpUtil.HandleError(w, errors.NewInternalError("Error checking refresh token revocation").WithError(err))
+		return
+	}
+	if blacklisted {
 		httpUtil.HandleError(w, errors.NewAuthError("Refresh token revoked"))
 		return
 	}
 
 	newAccessToken, err := h.tokenService.GenerateToken(claims.UserID, claims.UserName, models_auth.TokenTypeAccess)
 	if err != nil {
-		httpUtil.HandleError(w, errors.NewInternalError("Error generating access token"))
+		httpUtil.HandleError(w, errors.NewInternalError("Error generating access token").WithError(err))
 		return
 	}
 
 	newRefreshToken, err := h.tokenService.GenerateToken(claims.UserID, claims.UserName, models_auth.TokenTypeRefresh)
 	if err != nil {
-		httpUtil.HandleError(w, errors.NewInternalError("Error generating refresh token"))
+		httpUtil.HandleError(w, errors.NewInternalError("Error generating refresh token").WithError(err))
 		return
 	}
 
@@ -99,7 +103,7 @@ func (h *RefreshHandler) Handle(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := h.blacklistRepo.Add(r.Context(), claims.ID, ttl); err != nil {
-		httpUtil.HandleError(w, errors.NewInternalError("Error revoking refresh token"))
+		httpUtil.HandleError(w, errors.NewInternalError("Error revoking refresh token").WithError(err))
 		return
 	}
 
