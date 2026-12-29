@@ -96,3 +96,8 @@ func SetupUserVerificationService(userRepo output.UserRepository, pendingUserRep
 	hasher := &security_auth.BcryptHasher{}
 	return service_code_verification.NewUserVerificationService(userRepo, pendingUserRepository, tokenService, csrfService, hasher)
 }
+
+// SetupTokenRefreshService initializes the refresh-token rotation use case.
+func SetupTokenRefreshService(tokenService output.TokenService, blacklistRepo output.TokenBlacklistPort) input.TokenRefreshService {
+	return service_auth.NewTokenRefreshService(tokenService, blacklistRepo)
+}

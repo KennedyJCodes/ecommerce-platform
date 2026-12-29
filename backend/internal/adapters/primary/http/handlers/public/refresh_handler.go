@@ -6,10 +6,8 @@ package public_handlers
 
 import (
 	"net/http"
-	"time"
 
-	"github.com/KennedyJCodes/ecommerce-platform/internal/core/domain/models/auth"
-	"github.com/KennedyJCodes/ecommerce-platform/internal/core/ports/output"
+	"github.com/KennedyJCodes/ecommerce-platform/internal/core/ports/input"
 	"github.com/KennedyJCodes/ecommerce-platform/pkg/errors"
 	httpUtil "github.com/KennedyJCodes/ecommerce-platform/pkg/http"
 	"github.com/KennedyJCodes/ecommerce-platform/pkg/http/cookies"
@@ -19,9 +17,8 @@ import (
 // It validates the refresh token stored in a cookie, checks it against the
 // blacklist, revokes the old token (rotation), and issues a fresh token pair.
 type RefreshHandler struct {
-	tokenService  output.TokenService
-	blacklistRepo output.TokenBlacklistPort
-	isProduction  bool
+	refreshService input.TokenRefreshService
+	isProduction   bool
 }
 
 // NewRefreshHandler creates and returns a new RefreshHandler instance.
@@ -32,8 +29,8 @@ type RefreshHandler struct {
 //
 // Returns:
 //   - *RefreshHandler: ready-to-use handler for the /refresh endpoint.
-func NewRefreshHandler(tokenService output.TokenService, blacklistRepo output.TokenBlacklistPort, isProduction bool) *RefreshHandler {
-	return &RefreshHandler{tokenService: tokenService, blacklistRepo: blacklistRepo, isProduction: isProduction}
+func NewRefreshHandler(refreshService input.TokenRefreshService, isProduction bool) *RefreshHandler {
+	return &RefreshHandler{refreshService: refreshService, isProduction: isProduction}
 }
 
 // Handle processes HTTP POST requests for token refresh.
@@ -58,57 +55,14 @@ func (h *RefreshHandler) Handle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	claims, err := h.tokenService.ValidateToken(cookie.Value)
+	tokens, err := h.refreshService.Refresh(r.Context(), cookie.Value)
 	if err != nil {
-		httpUtil.HandleError(w, errors.NewAuthError("Invalid or expired refresh token").WithError(err))
+		httpUtil.HandleError(w, err)
 		return
 	}
 
-	if claims.Type != "refresh" {
-		httpUtil.HandleError(w, errors.NewAuthError("Invalid token type"))
-		return
-	}
-
-	blacklisted, err := h.blacklistRepo.IsBlacklisted(r.Context(), claims.ID)
-	if err != nil {
-		httpUtil.HandleError(w, errors.NewInternalError("Error checking refresh token revocation").WithError(err))
-		return
-	}
-	if blacklisted {
-		httpUtil.HandleError(w, errors.NewAuthError("Refresh token revoked"))
-		return
-	}
-
-	newAccessToken, err := h.tokenService.GenerateToken(claims.UserID, claims.UserName, models_auth.TokenTypeAccess)
-	if err != nil {
-		httpUtil.HandleError(w, errors.NewInternalError("Error generating access token").WithError(err))
-		return
-	}
-
-	newRefreshToken, err := h.tokenService.GenerateToken(claims.UserID, claims.UserName, models_auth.TokenTypeRefresh)
-	if err != nil {
-		httpUtil.HandleError(w, errors.NewInternalError("Error generating refresh token").WithError(err))
-		return
-	}
-
-	// Blacklist the old refresh token as part of token rotation.
-	ttl := time.Until(claims.ExpiresAt.Time)
-	if ttl < 0 {
-		ttl = 0
-	}
-
-	if claims.ID != "" {
-		httpUtil.HandleError(w, errors.NewAuthError("Invalid refresh token"))
-		return
-	}
-
-	if err := h.blacklistRepo.Add(r.Context(), claims.ID, ttl); err != nil {
-		httpUtil.HandleError(w, errors.NewInternalError("Error revoking refresh token").WithError(err))
-		return
-	}
-
-	cookies.SetAuthCookie(w, newAccessToken, h.isProduction)
-	cookies.SetRefreshCookie(w, newRefreshToken, h.isProduction)
+	cookies.SetAuthCookie(w, tokens.AccessToken, h.isProduction)
+	cookies.SetRefreshCookie(w, tokens.RefreshToken, h.isProduction)
 
 	httpUtil.SendJSONResponse(w, http.StatusOK, map[string]string{
 		"message": "Token refreshed successfully",
