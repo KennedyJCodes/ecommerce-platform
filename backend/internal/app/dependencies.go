@@ -22,6 +22,7 @@ type Dependencies struct {
 	UserServiceLogin        input.UserServiceLogin
 	UserServiceRegister     input.UserServiceRegister
 	UserVerificationService input.UserVerificationService
+	TokenRefreshService     input.TokenRefreshService
 	ReviewGetService        input.ReviewGetService
 	ReviewAddService        input.ReviewAddService
 	RateHandler             ratelimiter.RateLimiterHandler
@@ -54,6 +55,7 @@ func (a *Application) BuildDependencies() (*Dependencies, error) {
 	tokenService := bootstrap.SetupTokenService(a.config)
 	csrfService := bootstrap.SetupCSRFService(a.redisClient)
 	blacklistRepo := bootstrap.SetupTokenBlacklistRepository(a.redisClient)
+	tokenRefreshService := bootstrap.SetupTokenRefreshService(tokenService, blacklistRepo)
 	codeVerificationSender := bootstrap.SetupCodeVerificationSender(a.config)
 	pendingUserRepository := repository_redis.NewRedisPendingUserRepository(a.redisClient)
 	userVerificationService := bootstrap.SetupUserVerificationService(userRepo, pendingUserRepository, tokenService, csrfService)
@@ -81,6 +83,7 @@ func (a *Application) BuildDependencies() (*Dependencies, error) {
 		UserServiceLogin:        userServiceLogin,
 		UserServiceRegister:     userServiceRegister,
 		UserVerificationService: userVerificationService,
+		TokenRefreshService:     tokenRefreshService,
 		ReviewGetService:        reviewGetService,
 		ReviewAddService:        reviewAddService,
 		RateHandler:             bootstrap.SetupRateLimiter(a.config),
@@ -106,19 +109,20 @@ func (a *Application) BuildRouter() (http.Handler, error) {
 
 	// Step 2: Inject dependencies into the HTTP router factory.
 	router := primaryRouter.NewRouter(primaryRouter.RouterDependencies{
-		UserServiceLogin:    deps.UserServiceLogin,
-		UserServiceRegister: deps.UserServiceRegister,
+		UserServiceLogin:        deps.UserServiceLogin,
+		UserServiceRegister:     deps.UserServiceRegister,
 		UserVerificationService: deps.UserVerificationService,
-		ReviewGetService:    deps.ReviewGetService,
-		ReviewAddService:    deps.ReviewAddService,
-		RateHandler:         deps.RateHandler,
-		StaticFileService:   deps.StaticFileAdapter,
-		ProductsGetService:  deps.ProductsGetService,
-		CSRFMiddleware:      deps.CSRFMiddleware,
-		CSRFService:         deps.CSRFService,
-		IsProduction:        a.config.IsProduction(),
-		BlacklistRepo:       deps.BlacklistRepo,
-		TokenService:        deps.TokenService,
+		TokenRefreshService:     deps.TokenRefreshService,
+		ReviewGetService:        deps.ReviewGetService,
+		ReviewAddService:        deps.ReviewAddService,
+		RateHandler:             deps.RateHandler,
+		StaticFileService:       deps.StaticFileAdapter,
+		ProductsGetService:      deps.ProductsGetService,
+		CSRFMiddleware:          deps.CSRFMiddleware,
+		CSRFService:             deps.CSRFService,
+		IsProduction:            a.config.IsProduction(),
+		BlacklistRepo:           deps.BlacklistRepo,
+		TokenService:            deps.TokenService,
 	})
 
 	return router, nil

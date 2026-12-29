@@ -19,6 +19,7 @@ type RouterDependencies struct {
 	UserServiceLogin        input.UserServiceLogin
 	UserServiceRegister     input.UserServiceRegister
 	UserVerificationService input.UserVerificationService
+	TokenRefreshService     input.TokenRefreshService
 	ReviewGetService        input.ReviewGetService
 	ReviewAddService        input.ReviewAddService
 	RateHandler             ratelimiter.RateLimiterHandler
@@ -63,6 +64,7 @@ func NewRouter(deps RouterDependencies) *mux.Router {
 		UserServiceLogin:        deps.UserServiceLogin,
 		UserServiceRegister:     deps.UserServiceRegister,
 		UserVerificationService: deps.UserVerificationService,
+		TokenRefreshService:     deps.TokenRefreshService,
 		ReviewGetService:        deps.ReviewGetService,
 		ReviewAddService:        deps.ReviewAddService,
 		StaticFileService:       deps.StaticFileService,

@@ -24,3 +24,8 @@ type UserServiceRegister interface {
 	// Register stores a pending user and sends its verification code.
 	Register(ctx context.Context, request dto.RegisterAccount) (string, error)
 }
+
+// TokenRefreshService rotates a valid refresh token and revokes the token it replaces.
+type TokenRefreshService interface {
+	Refresh(ctx context.Context, refreshToken string) (*models_auth.TokenPair, error)
+}

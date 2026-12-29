@@ -42,6 +42,7 @@ type HandlerDependencies struct {
 	UserServiceLogin        input.UserServiceLogin
 	UserServiceRegister     input.UserServiceRegister
 	UserVerificationService input.UserVerificationService
+	TokenRefreshService     input.TokenRefreshService
 	ReviewGetService        input.ReviewGetService
 	ReviewAddService        input.ReviewAddService
 	StaticFileService       output.StaticFilePort
@@ -61,7 +62,7 @@ func buildHandlers(deps HandlerDependencies) HandlerConfig {
 		Login:      public_handlers.NewLoginHandler(deps.UserServiceLogin, deps.CSRFService, deps.IsProduction),
 		Register:   public_handlers.NewRegisterHandler(deps.UserServiceRegister, deps.IsProduction),
 		Verify:     public_handlers.NewVerifyHandler(deps.UserVerificationService, deps.IsProduction),
-		Refresh:    public_handlers.NewRefreshHandler(deps.TokenService, deps.BlacklistRepo, deps.IsProduction),
+		Refresh:    public_handlers.NewRefreshHandler(deps.TokenRefreshService, deps.IsProduction),
 		ReviewsGet: public_handlers.NewReviewsGetHandler(deps.ReviewGetService),
 		ReviewsAdd: private_handlers.NewReviewsAddHandler(deps.ReviewAddService),
 		Logout:     private_handlers.NewLogoutHandler(deps.TokenService, deps.BlacklistRepo, deps.IsProduction),
